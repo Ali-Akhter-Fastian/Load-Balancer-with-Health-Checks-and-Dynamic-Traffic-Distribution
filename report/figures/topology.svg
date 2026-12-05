@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" font-family="Liberation Sans, Noto Sans, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6472"/>
+    </marker>
+  </defs>
+  <style>
+    .net { stroke-width: 1.5; rx: 12; }
+    .netlbl { font-size: 15px; font-weight: 700; fill: #1f2733; }
+    .netsub { font-size: 12px; fill: #4a5563; }
+    .host { fill: #ffffff; stroke: #8a94a3; stroke-width: 1.2; }
+    .hl { fill: #fff8e6; stroke: #c98a12; stroke-width: 1.6; }
+    .router { fill: #2c3442; stroke: #1b2029; }
+    .hname { font-size: 13.5px; font-weight: 700; fill: #1f2733; }
+    .hip { font-size: 12px; fill: #1f2733; font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; }
+    .hrole { font-size: 11px; fill: #5b6472; }
+    .rname { font-size: 15px; font-weight: 700; fill: #ffffff; }
+    .rip { font-size: 11.5px; fill: #dfe5ee; font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; }
+    .wire { stroke: #5b6472; stroke-width: 2; }
+    .bus { stroke: #5b6472; stroke-width: 5; stroke-linecap: round; }
+    .buslbl { font-size: 11px; fill: #5b6472; font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; }
+    .note { font-size: 12.5px; fill: #1f2733; }
+    .notemono { font-size: 12px; fill: #1f2733; font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; }
+    .netem { font-size: 12px; fill: #9a3412; font-weight: 700; }
+    .flow { font-size: 11.5px; fill: #374151; }
+  </style>
+
+  <!-- subnets -->
+  <rect class="net" x="8" y="8" width="352" height="372" fill="#edf3fe" stroke="#7aa2e8"/>
+  <text class="netlbl" x="24" y="34">S1 · 10.5.1.0/24</text>
+  <text class="netsub" x="24" y="52">client side (load balancers)</text>
+
+  <rect class="net" x="360" y="8" width="280" height="372" fill="#fff4e5" stroke="#e6a650"/>
+  <text class="netlbl" x="500" y="34" text-anchor="middle">Transit · 10.5.2.0/30</text>
+  <text class="netsub" x="500" y="52" text-anchor="middle">routed link between R1 and R2</text>
+
+  <rect class="net" x="640" y="8" width="352" height="372" fill="#eaf7f0" stroke="#5fb58a"/>
+  <text class="netlbl" x="976" y="34" text-anchor="end">S3 · 10.5.3.0/24</text>
+  <text class="netsub" x="976" y="52" text-anchor="end">server farm (backends)</text>
+
+  <!-- S1 bus + hosts -->
+  <line class="bus" x1="262" y1="108" x2="262" y2="324"/>
+  <text class="buslbl" x="272" y="330">br-cnlb-s1</text>
+  <line class="wire" x1="204" y1="108" x2="262" y2="108"/>
+  <line class="wire" x1="204" y1="200" x2="262" y2="200"/>
+  <line class="wire" x1="204" y1="292" x2="262" y2="292"/>
+
+  <rect class="host" x="24" y="78" width="180" height="62" rx="6"/>
+  <text class="hname" x="36" y="98">Client</text>
+  <text class="hip" x="36" y="115">10.5.1.10</text>
+  <text class="hrole" x="36" y="131">load generator / wrk</text>
+
+  <rect class="hl" x="24" y="170" width="180" height="62" rx="6"/>
+  <text class="hname" x="36" y="190">Load Balancer</text>
+  <text class="hip" x="36" y="207">10.5.1.20 : 8080</text>
+  <text class="hrole" x="36" y="223">Python asyncio reverse proxy</text>
+
+  <rect class="host" x="24" y="262" width="180" height="62" rx="6"/>
+  <text class="hname" x="36" y="282">HAProxy</text>
+  <text class="hip" x="36" y="299">10.5.1.21 : 8080</text>
+  <text class="hrole" x="36" y="315">reference load balancer</text>
+
+  <!-- routers -->
+  <line class="wire" x1="262" y1="200" x2="300" y2="200"/>
+  <rect class="router" x="300" y="158" width="122" height="84" rx="10"/>
+  <text class="rname" x="361" y="183" text-anchor="middle">R1</text>
+  <text class="rip" x="361" y="204" text-anchor="middle">s1 10.5.1.1</text>
+  <text class="rip" x="361" y="222" text-anchor="middle">transit 10.5.2.1</text>
+
+  <line class="wire" x1="422" y1="200" x2="578" y2="200"/>
+  <text class="netem" x="500" y="186" text-anchor="middle">tc netem</text>
+  <text class="flow" x="500" y="222" text-anchor="middle">+RTT/2 delay on each</text>
+  <text class="flow" x="500" y="237" text-anchor="middle">router's transit interface</text>
+
+  <rect class="router" x="578" y="158" width="122" height="84" rx="10"/>
+  <text class="rname" x="639" y="183" text-anchor="middle">R2</text>
+  <text class="rip" x="639" y="204" text-anchor="middle">transit 10.5.2.2</text>
+  <text class="rip" x="639" y="222" text-anchor="middle">s3 10.5.3.1</text>
+  <line class="wire" x1="700" y1="200" x2="738" y2="200"/>
+
+  <!-- S3 bus + backends -->
+  <line class="bus" x1="738" y1="108" x2="738" y2="324"/>
+  <text class="buslbl" x="660" y="330">br-cnlb-s3</text>
+  <line class="wire" x1="738" y1="108" x2="796" y2="108"/>
+  <line class="wire" x1="738" y1="200" x2="796" y2="200"/>
+  <line class="wire" x1="738" y1="292" x2="796" y2="292"/>
+
+  <rect class="host" x="796" y="78" width="180" height="62" rx="6"/>
+  <text class="hname" x="808" y="98">Backend B1</text>
+  <text class="hip" x="808" y="115">10.5.3.11 : 5001</text>
+  <text class="hrole" x="808" y="131">HTTP + /health, 10 ms</text>
+
+  <rect class="host" x="796" y="170" width="180" height="62" rx="6"/>
+  <text class="hname" x="808" y="190">Backend B2</text>
+  <text class="hip" x="808" y="207">10.5.3.12 : 5002</text>
+  <text class="hrole" x="808" y="223">killed at t = 30 s in runs</text>
+
+  <rect class="host" x="796" y="262" width="180" height="62" rx="6"/>
+  <text class="hname" x="808" y="282">Backend B3</text>
+  <text class="hip" x="808" y="299">10.5.3.13 : 5003</text>
+  <text class="hrole" x="808" y="315">HTTP + /health, 10 / 40 ms</text>
+
+  <!-- traffic flow -->
+  <line x1="214" y1="362" x2="786" y2="362" stroke="#5b6472" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+  <text class="flow" x="500" y="350" text-anchor="middle">HTTP/1.1 over TCP 5001–5003 (proxied requests + GET /health every 1 s), keep-alive pool</text>
+  <text class="flow" x="113" y="372" text-anchor="middle">client → LB: TCP 8080</text>
+
+  <!-- notes -->
+  <text class="note" x="8" y="408" font-weight="700">Static routing</text>
+  <text class="notemono" x="8" y="428">R1: 10.5.3.0/24 via 10.5.2.2</text>
+  <text class="notemono" x="400" y="428">R2: 10.5.1.0/24 via 10.5.2.1</text>
+  <text class="notemono" x="8" y="446">S1 hosts: 10.5.3.0/24, 10.5.2.0/30 via 10.5.1.1</text>
+  <text class="notemono" x="400" y="446">S3 hosts: 10.5.1.0/24, 10.5.2.0/30 via 10.5.3.1</text>
+  <text class="note" x="8" y="472">Each subnet is a Docker bridge created with an isolated gateway and --internal, so the host cannot route between them:</text>
+  <text class="note" x="8" y="490">the only path from S1 to S3 is through R1 and R2 (traceroute: 10.5.1.1 → 10.5.2.2 → backend; TTL 64 → 62).</text>
+</svg>
