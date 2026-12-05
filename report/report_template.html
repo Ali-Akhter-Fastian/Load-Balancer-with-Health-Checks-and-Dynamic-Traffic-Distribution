@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Technical Report – Software Load Balancer with Health Checks and Dynamic Traffic Distribution</title>
+<style>
+  @font-face { font-family: "Carlito"; src: url("../fonts/Carlito-Regular.ttf"); font-weight: 400; font-style: normal; }
+  @font-face { font-family: "Carlito"; src: url("../fonts/Carlito-Bold.ttf"); font-weight: 700; font-style: normal; }
+  @font-face { font-family: "Carlito"; src: url("../fonts/Carlito-Italic.ttf"); font-weight: 400; font-style: italic; }
+  @font-face { font-family: "Carlito"; src: url("../fonts/Carlito-BoldItalic.ttf"); font-weight: 700; font-style: italic; }
+  @page { size: A4; margin: 19mm 19mm 17mm 19mm;
+          @top-right { content: "CS3001  /  COMPUTER NETWORKS  /  FALL 2026"; font: 8.5pt Carlito, sans-serif;
+                       letter-spacing: .05em; color: #6b7686; vertical-align: bottom; padding-bottom: 5mm; }
+          @bottom-right { content: "Technical report  \2022  " counter(page); font: 9.5pt Carlito, sans-serif;
+                          color: #6b7686; vertical-align: top; padding-top: 5mm; } }
+  :root { --navy: #1b2c45; --blue: #4a7cc0; --ink: #262b33; --muted: #5d6b7e; --line: #3d434c; --stripe: #edf2f8; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 11pt/1.42 Carlito, "Liberation Sans", sans-serif; color: var(--ink); margin: 0; background: #fff; }
+  /* Carlito joins ti, ff, fi, ffi into one glyph (ligatures), which reads as overlapping letters: draw every letter separately */
+  *, *::before, *::after { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "dlig" 0; }
+  .kicker { font-style: italic; color: var(--blue); letter-spacing: .07em; text-transform: uppercase; font-size: 11.5pt; margin-top: 2pt; }
+  h1.title { font-size: 27pt; line-height: 1.12; color: var(--navy); margin: 6pt 0 9pt; padding-bottom: 9pt; border-bottom: 1.6px solid var(--blue); }
+  .sub p { margin: 0 0 4pt; text-align: left; }
+  h1 { font-size: 19pt; line-height: 1.2; color: var(--navy); margin: 16pt 0 7pt; break-after: avoid; }
+  h2 { font-size: 13.5pt; color: var(--navy); margin: 13pt 0 5pt; break-after: avoid; }
+  h3 { font-size: 11.5pt; color: var(--navy); margin: 9pt 0 3pt; break-after: avoid; }
+  .newpage { break-before: page; margin-top: 0; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 7pt; padding-left: 18pt; }
+  li { margin-bottom: 2.5pt; }
+  code, .mono { font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; font-size: 8.9pt; }
+  a { color: var(--blue); text-decoration: none; }
+  figure { margin: 8pt 0 10pt; break-inside: avoid; }
+  figure img { width: 100%; display: block; }
+  figure img.shot { border: 1px solid #b9c2cf; }
+  figure.chart svg { width: 100%; height: auto; display: block; }
+  figcaption, .caption { text-align: center; font-style: italic; font-weight: 700; color: var(--muted);
+                         font-size: 9.6pt; line-height: 1.35; margin: 5pt 0 0; }
+  figcaption .n, .caption .n { color: var(--navy); }
+  .note { font-style: italic; font-weight: 400; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 9pt; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 4pt; font-size: 10pt; line-height: 1.3; break-inside: avoid; }
+  th { background: var(--navy); color: #fff; text-align: left; font-weight: 700; padding: 4pt 6pt; border: 0.8px solid var(--line); }
+  td { padding: 3.5pt 6pt; border: 0.8px solid var(--line); vertical-align: top; }
+  table.std tbody tr:nth-child(even) td { background: var(--stripe); }
+  table.res { font-size: 9.4pt; }
+  table.res td, table.res th { padding: 3pt 5pt; }
+  table.res td.lb { white-space: nowrap; }
+  table.compact { font-size: 9.4pt; } table.compact td, table.compact th { padding: 2.5pt 5pt; }
+  table.res td:not(.lb):not(.rtt) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.res th:nth-child(n+3) { text-align: right; }
+  td.rtt { font-weight: 700; background: var(--stripe); }
+  .pm { color: var(--muted); font-size: 8.6pt; }
+  table + .caption { margin: 3pt 0 10pt; break-before: avoid; }
+  table.split { break-inside: auto; }
+  pre.term { background: #1e232b; color: #e5e9f0; font: 7.6pt/1.36 "Liberation Mono", "DejaVu Sans Mono", monospace; padding: 7pt 9pt;
+             border-radius: 4px; white-space: pre-wrap; word-break: break-all; margin: 4pt 0 0; break-inside: avoid; }
+  pre.code { background: #f4f7fb; border: 0.8px solid #b9c2cf; font: 7.5pt/1.4 "Liberation Mono", monospace; padding: 6pt 8pt;
+             margin: 4pt 0 8pt; white-space: pre; break-inside: avoid; }
+  .code2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7pt; margin: 4pt 0 8pt; break-inside: avoid; }
+  .code2 pre.code { margin: 0; font-size: 7.3pt; }
+  .box { border-left: 3px solid var(--blue); background: #f4f7fb; padding: 6pt 10pt; margin: 4pt 0 9pt; }
+  .box p:last-child { margin: 0; }
+  .missing { border: 2px dashed #c0362c; color: #c0362c; padding: 8pt; font-weight: 700; }
+  svg .ttl { font: 700 13.5px Carlito, sans-serif; fill: #1b2c45; }
+  svg .lbl { font: 12px Carlito, sans-serif; fill: #262b33; }
+  svg .tick { font: 11px Carlito, sans-serif; fill: #5d6b7e; }
+  svg .grid { stroke: #e3e6eb; stroke-width: 1; }
+  svg .mark { stroke: #c0362c; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  svg .inbar { font: 700 11.5px Carlito, sans-serif; fill: #fff; }
+  svg .val { font: 10.5px Carlito, sans-serif; fill: #262b33; }
+  svg .err { stroke: #262b33; stroke-width: 1.2; }
+</style>
+</head>
+<body>
+
+<div class="kicker">Project technical report</div>
+<h1 class="title">Software Load Balancer with Health Checks and Dynamic Traffic Distribution</h1>
+<div class="sub">
+  <p>Performance comparison with HAProxy in a Docker-based routed network</p>
+  <p>CS3001 – Computer Networks &nbsp;|&nbsp; Fall 2026 &nbsp;|&nbsp; Section BCS-5A &nbsp;|&nbsp; Teacher: Sir Ghufran Ahmed</p>
+  <p>Prepared by: Ali Ahmed Burney (24K-0719) and Ali Akhter (24K-0809)</p>
+  <p>Code: github.com/Ali-Akhter-Fastian/Software-Load-Balancer-with-Health-Checks-and-Dynamic-Traffic-Distribution</p>
+</div>
+
+<h1>1. Abstract</h1>
+<p>This project implements a Python HTTP load balancer, an asyncio reverse proxy, that distributes
+incoming requests among three backend web servers using Round Robin and Least Connections. A
+Docker-based topology creates three separate subnets connected by two routers with static routes,
+so every request crosses a real routed path. The load balancer sends a health check
+(<code>GET /health</code>) to each backend every second, removes a server after 3 failed checks, re-admits it
+after 2 successful ones, and retries a failed backend connection on another server. A live web
+dashboard shows backend state and traffic and lets the user switch the algorithm at run time.
+HAProxy 3.0, configured with equivalent settings, is the reference implementation. We tested four
+configurations at three network delays (+0, +20 and +50 ms RTT, added with <code>tc netem</code>), three
+times each. In every run a backend was killed at <i>t</i> = 30 s and restarted at <i>t</i> = 45 s.
+Across 36 runs and 2.9 million requests, <b>neither load balancer returned a single failed
+request</b>. Our health checker detected the crash in 3.4 s on average, against 5.7 s for HAProxy.
+Least Connections sent the four-times-slower backend only 14 % of the traffic and raised
+throughput by up to 37 %. HAProxy was up to 31 % faster when the proxy's CPU was the bottleneck
+(+0 ms), but with 20–50 ms of RTT the two were within 2–8 %.</p>
+
+<h1>2. Introduction and project objectives</h1>
+<p>A single web server may become overloaded or unavailable when many users access a service. A
+load balancer solves this problem by placing a proxy between clients and a group of backend
+servers (a <i>server farm</i>). Clients contact one endpoint while the proxy decides where each request
+should be forwarded, and it stops sending traffic to a server that fails its health checks. The
+project demonstrates how application-layer load balancing works alongside IP routing and
+transport-layer (TCP) connections. The objectives, taken from our proposal, and where each is
+addressed:</p>
+<table class="std">
+  <thead><tr><th style="width:78%">Objective</th><th>Addressed in</th></tr></thead>
+  <tbody>
+    <tr><td>Implement and compare Round Robin and Least Connections scheduling.</td><td>§4.3, §6.2</td></tr>
+    <tr><td>Build a routed virtual network with independent subnets and backend servers (two routers, three subnets).</td><td>§3, §4.1</td></tr>
+    <tr><td>Maintain service availability through health checks (1 s interval, DOWN after 3 failures), retries and automatic recovery.</td><td>§4.3, §6.3</td></tr>
+    <tr><td>Generate concurrent HTTP traffic and measure performance under different network delays.</td><td>§5, §6.1</td></tr>
+    <tr><td>Compare the Python implementation against HAProxy using the same test network.</td><td>§6.4</td></tr>
+    <tr><td>Capture and analyse TCP and HTTP/1.1 traffic to verify the behaviour on the wire.</td><td>§3.2, §6.6</td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 1.</span> Project objectives.</p>
+
+<h1>3. Network architecture and topology</h1>
+<p>The client and both load balancers are located in subnet S1. The backend servers are located in
+S3. Routers R1 and R2 connect these networks through the point-to-point transit subnet S2. In each
+test run the client sends its load to one of the two load balancers; both use the same backends and
+the same routed path, so they are compared under identical conditions.</p>
+<figure>
+{{fig:fig-topology}}
+<figcaption><span class="n">Figure 1.</span> Logical Docker network topology and addressing.</figcaption>
+</figure>
+<table class="std">
+  <thead><tr><th>Device / subnet</th><th>Interface → IP address / port</th><th>Role</th></tr></thead>
+  <tbody>
+    <tr><td>Client (S1)</td><td>s1 → 10.5.1.10</td><td>Generates HTTP requests (our load generator, <code>wrk</code>)</td></tr>
+    <tr><td>Python LB (S1)</td><td>s1 → 10.5.1.20:8080 (dashboard 8081)</td><td>Custom reverse proxy</td></tr>
+    <tr><td>HAProxy (S1)</td><td>s1 → 10.5.1.21:8080 (stats 8404)</td><td>Reference load balancer</td></tr>
+    <tr><td>R1</td><td>s1 → 10.5.1.1, transit → 10.5.2.1</td><td>Routes S1 to the transit network</td></tr>
+    <tr><td>R2</td><td>transit → 10.5.2.2, s3 → 10.5.3.1</td><td>Routes the transit network to S3</td></tr>
+    <tr><td>Backend b1 / b2 / b3 (S3)</td><td>s3 → 10.5.3.11:5001, 10.5.3.12:5002, 10.5.3.13:5003</td><td>HTTP application servers</td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 2.</span> Addressing plan. S1 = 10.5.1.0/24, S2 = 10.5.2.0/30 (network, R1, R2, broadcast), S3 = 10.5.3.0/24.</p>
+
+<h2>3.1 Networking concepts</h2>
+<p>IPv4 addressing separates the devices into two /24 LANs and one /30 transit network. Each subnet
+is its own Linux bridge (layer-2 broadcast domain), created by Docker with <code>--internal</code> and an
+<i>isolated</i> gateway mode, so the laptop has <b>no address on any of the three subnets</b> and cannot
+route between them: the only path is through the router containers. R1 and R2 run with
+<code>net.ipv4.ip_forward=1</code> and each needs one <b>static route</b> to the subnet on the far side
+(R1: <code>10.5.3.0/24 via 10.5.2.2</code>, R2: <code>10.5.1.0/24 via 10.5.2.1</code>); hosts route the other
+subnets through their own router. TCP provides reliable transport and HTTP/1.1 carries the requests
+and responses. The proxy terminates the client's TCP connection and uses a separate, pooled TCP
+connection to the backend. The network delay is the controlled variable: <code>tc netem</code> adds
+<i>RTT/2</i> on the transit interface of each router, so both directions are delayed.</p>
+
+<h2>3.2 Routing verification</h2>
+<p>Figure 2 shows the routing tables, a traceroute from the client to b1 and the TTL of a ping
+across the topology. The traceroute passes R1 (10.5.1.1) and R2 (10.5.2.2), and the TTL drops from
+64 to 62 because each router decrements it once.</p>
+<figure>
+{{trace:routing}}
+<figcaption><span class="n">Figure 2.</span> Output of <code>./topology/verify.sh</code> (excerpt): routing tables, traceroute across both routers, TTL 62 = 64 − 2 hops.</figcaption>
+</figure>
+
+<h1>4. Implementation details</h1>
+<h2>4.1 Network creation and startup</h2>
+<p>Running <code>./topology/up.sh</code> builds one Docker image and starts the whole environment: the three
+subnets, the routers, the three backends, the Python proxy, HAProxy and the client. It assigns every
+container a fixed IP address and a named interface, installs each node's static routes at start-up,
+and finishes only when <b>both</b> load balancers report 3/3 backends UP through their health checks,
+which also proves end-to-end connectivity across the routers. <code>./topology/verify.sh</code> then checks
+addresses, routes, traceroute and HTTP connectivity (Figure 2).</p>
+<figure>
+{{fig:fig-startup}}
+<figcaption><span class="n">Figure 3.</span> Logical startup and network verification sequence.</figcaption>
+</figure>
+
+<h2>4.2 Software architecture and request flow</h2>
+<p>A user can send an individual HTTP request, while the load generator creates many concurrent
+requests from the client container. The proxy is a single Python process with one
+<code>asyncio</code> event loop; each client TCP connection is handled by one coroutine, which loops once
+per request because HTTP/1.1 connections are persistent. For each request it:</p>
+<ol>
+  <li><b>reads and validates</b> the request head (exactly one <code>Host</code> header, HTTP/1.x only) and
+      reads the body according to its framing (<code>Content-Length</code>, <code>chunked</code> or none);</li>
+  <li><b>rewrites the headers</b>: removes hop-by-hop headers and adds <code>X-Forwarded-For</code>,
+      <code>X-Forwarded-Host/Proto</code> and <code>Via: 1.1 cnlb</code>;</li>
+  <li><b>selects a backend</b> with the active algorithm among the servers that are UP and enabled, and
+      increments its in-flight counter;</li>
+  <li><b>connects</b> by reusing an idle keep-alive connection from that backend's pool, or opens a new
+      TCP connection (1 s connect timeout) through R1 and R2;</li>
+  <li><b>exchanges</b> the request and response; if the connection fails, the request is retried
+      <b>once on another backend</b> (the body is buffered, so the retry is safe);</li>
+  <li><b>relays</b> the response to the client (the backend names itself in the <code>X-Backend</code>
+      header), returns the connection to the pool and decrements the in-flight counter.</li>
+</ol>
+<figure>
+{{fig:fig-request-flow}}
+<figcaption><span class="n">Figure 4.</span> Request generation, proxy modules and backend communication.</figcaption>
+</figure>
+<p><b>Dashboard (prototype interface).</b> The load balancer's admin server (port 8081) serves a web
+dashboard that refreshes every second from its JSON API (<code>/api/stats</code>). It shows throughput,
+p50/p95 latency, total requests, 5xx errors and the number of healthy backends; a <i>backend server
+farm</i> table with each server's state (UP/DOWN), in-flight requests, traffic share, recent health
+checks and check latency; a requests-per-second chart per backend; and an event log of health
+transitions. The buttons at the top switch between Round Robin and Least Connections at run time
+(<code>POST /api/algorithm</code>), and each <i>Disable</i> button puts a backend into maintenance.</p>
+<figure>
+{{img:dashboard-rr}}
+<figcaption><span class="n">Figure 5.</span> The live dashboard (<code>http://localhost:8081/</code>) under load with Round Robin: all three backends UP, one third of the traffic each, 0 errors.</figcaption>
+</figure>
+
+<h2>4.3 Algorithms and failover</h2>
+<table class="std">
+  <thead><tr><th style="width:22%">Algorithm</th><th style="width:40%">Selection logic</th><th>Behaviour</th></tr></thead>
+  <tbody>
+    <tr><td>Round Robin (RR)</td><td>Cycle a pointer through the servers and skip unavailable ones.</td><td>Even request distribution when all are healthy; stable order when a server leaves and rejoins.</td></tr>
+    <tr><td>Least Connections (LC)</td><td>Select the backend with the fewest in-flight requests; ties are broken in rotation.</td><td>Adapts to servers with different processing times: a slow server holds its requests longer and receives less new traffic.</td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 3.</span> Scheduling algorithms (<code>lb/algorithms.py</code>).</p>
+<div class="code2"><pre class="code">class RoundRobin:
+    def select(self, backends, exclude=()):
+        n = len(backends)
+        for offset in range(n):
+            i = (self._next + offset) % n
+            b = backends[i]
+            if b.available and b not in exclude:
+                self._next = i + 1
+                return b
+        return None</pre><pre class="code">class LeastConnections:
+    def select(self, backends, exclude=()):
+        candidates = [b for b in backends
+            if b.available and b not in exclude]
+        if not candidates:
+            return None
+        fewest = min(b.active for b in candidates)
+        tied = [b for b in candidates
+            if b.active == fewest]
+        b = tied[self._tie_breaker % len(tied)]
+        self._tie_breaker += 1
+        return b</pre></div>
+<p>Selecting a backend and incrementing its counter happen with no <code>await</code> in between, so in
+asyncio no other coroutine can run at that point and the Least Connections counts stay consistent
+without locks. <b>Health checks</b> (<code>lb/health.py</code>) send <code>GET /health</code> to each backend on a new
+TCP connection every second, measured start to start. A check passes if a 200–399 response arrives
+within 0.8 s. Three consecutive failures mark a server DOWN; two consecutive successes return it to
+UP. A DOWN server is skipped by both algorithms. If a backend dies at a random moment, the third
+failed check ends 2.8–3.8 s later, so that is the expected detection time. Before detection, a
+request that cannot connect to the dead server is retried on a healthy one.</p>
+<figure>
+{{fig:fig-health}}
+<figcaption><span class="n">Figure 6.</span> Health-check thresholds, exclusion and recovery.</figcaption>
+</figure>
+<table class="std">
+  <thead><tr><th style="width:26%">Setting</th><th style="width:30%">Python load balancer</th><th>HAProxy (<code>topology/haproxy.cfg</code>)</th></tr></thead>
+  <tbody>
+    <tr><td>Health check</td><td><code>GET /health</code> every 1 s, 0.8 s timeout</td><td><code>option httpchk</code>, <code>http-check send meth GET uri /health</code>, <code>inter 1s</code>, <code>timeout check 800ms</code></td></tr>
+    <tr><td>Down / up thresholds</td><td>fall 3, rise 2</td><td><code>fall 3 rise 2</code></td></tr>
+    <tr><td>Backend connect timeout</td><td>1 s</td><td><code>timeout connect 1s</code></td></tr>
+    <tr><td>Retry on another server</td><td>1 retry</td><td><code>retries 1</code> + <code>option redispatch</code></td></tr>
+    <tr><td>Keep-alive</td><td>client side + pooled server side</td><td><code>option http-keep-alive</code></td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 4.</span> Equivalent settings used for a fair comparison.</p>
+
+<h2>4.4 Main modules and scripts</h2>
+<table class="std">
+  <thead><tr><th style="width:24%">Path</th><th>Responsibility</th></tr></thead>
+  <tbody>
+    <tr><td><code>lb/</code></td><td><code>proxy.py</code> reverse proxy and retries; <code>http11.py</code> HTTP/1.1 parsing and framing; <code>algorithms.py</code> RR/LC; <code>backends.py</code> UP/DOWN state, in-flight counters, connection pool; <code>health.py</code> health checks; <code>admin.py</code>, <code>stats.py</code>, <code>dashboard.html</code> JSON API, metrics and dashboard.</td></tr>
+    <tr><td><code>backend/server.py</code></td><td>One HTTP server program, run as three containers (b1–b3): <code>X-Backend</code> header, <code>/health</code>, and <code>/admin/fail</code>, <code>/admin/recover</code>, <code>/admin/delay</code> for failure and delay injection.</td></tr>
+    <tr><td><code>topology/</code></td><td>Docker image, startup/shutdown (<code>up.sh</code>, <code>down.sh</code>), routing verification, netem delay, packet capture, HAProxy configuration.</td></tr>
+    <tr><td><code>loadgen/</code></td><td>Closed-loop concurrent HTTP load generator: throughput, percentiles, failures, per-backend counts, per-second timeline.</td></tr>
+    <tr><td><code>experiments/</code></td><td>Automated experiment matrix with failure injection and detection timing (<code>run.py</code>); mean ± std statistics and charts (<code>analyze.py</code>).</td></tr>
+    <tr><td><code>scripts/demo.sh</code></td><td>Presentation controls: traffic, crash, recovery, delay, algorithm switching, failover demo.</td></tr>
+    <tr><td><code>tests/</code>, <code>docs/</code>, <code>packet-tracer/</code></td><td>62 automated tests; presentation, experiment and Wireshark guides; Cisco Packet Tracer model of the same topology.</td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 5.</span> Code organisation (Python standard library only, about 2,200 lines for the proxy, backend and load generator).</p>
+<p>Additional implementation features include HTTP/1.1 fixed-length, chunked and close-delimited
+bodies; keep-alive on both sides; <code>Expect: 100-continue</code>; rejection of malformed or ambiguous
+requests (e.g. both <code>Content-Length</code> and <code>Transfer-Encoding</code>, which protects against request
+smuggling); and manual maintenance mode. <code>make test</code> runs the 62 automated tests (Figure 20),
+and GitHub Actions runs them on Python 3.11 and 3.12 for every push.</p>
+
+<h1>5. Experimental evaluation</h1>
+<p>The evaluation uses the same routed topology and backends for both implementations. HAProxy is
+configured with the same health-check interval, fall/rise thresholds, retry count and keep-alive
+settings (Table 4). <code>experiments/run.py</code> runs the whole matrix without manual steps: for each run
+it sets netem on both routers, resets the backends, selects the load balancer and algorithm, starts
+the load generator, kills b2 with <code>docker kill</code> at 30 s and restarts it at 45 s, while a thread
+polls the load balancer's view of b2 every 100 ms to time detection and re-admission.
+Configurations are interleaved, so slow drift on the laptop affects all of them equally.</p>
+<figure>
+{{fig:fig-experiment}}
+<figcaption><span class="n">Figure 7.</span> Automated experimental workflow.</figcaption>
+</figure>
+<table class="std">
+  <thead><tr><th style="width:27%">Variable</th><th>Test settings</th></tr></thead>
+  <tbody>
+    <tr><td>Load balancer / algorithm</td><td>Python RR, Python LC, HAProxy RR, HAProxy LC (4 configurations)</td></tr>
+    <tr><td>Added network RTT</td><td>+0, +20, +50 ms on the R1–R2 link (<code>tc netem</code>)</td></tr>
+    <tr><td>Repetitions</td><td>3 per combination: 36 runs of 60 s (2.9 million requests); results are mean ± sample standard deviation</td></tr>
+    <tr><td>Workload</td><td>Closed loop: 50 keep-alive connections from the client, each sending its next <code>GET /</code> as soon as the previous response arrives</td></tr>
+    <tr><td>Backend service times</td><td><b>Skewed</b> (main experiment): b1 = b2 = 10 ms, b3 = 40 ms. <b>Uniform</b> (supplementary, +0 ms, 3 × 30 s, no failure): all 10 ms</td></tr>
+    <tr><td>Server failure</td><td>Kill b2 at 30 s; restart b2 at 45 s (every main run)</td></tr>
+    <tr><td>Measurement windows</td><td>Steady state 2–30 s; failure window 30–45 s; failed requests over the whole run</td></tr>
+    <tr><td>Output</td><td><code>results/final-skewed/</code>: one JSON file per run, <code>summary.csv</code>, <code>report.html</code></td></tr>
+    <tr><td>Environment</td><td>One laptop: AMD Ryzen 7 3700U (8 threads), Ubuntu 24.04, Docker 29.1, Python 3.12, HAProxy 3.0.11</td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 6.</span> Experimental design.</p>
+
+<h2>Performance metrics</h2>
+<table class="std">
+  <thead><tr><th style="width:27%">Metric</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>Throughput (requests/s)</td><td>Successfully completed requests per second in the steady window.</td></tr>
+    <tr><td>Latency (p50, p95)</td><td>Response-time percentiles measured by the client; p95 is the time within which 95 % of requests complete.</td></tr>
+    <tr><td>Traffic share</td><td>Fraction of completed requests handled by each backend (from the <code>X-Backend</code> header).</td></tr>
+    <tr><td>Failed requests</td><td>Errors or non-2xx responses during the whole run.</td></tr>
+    <tr><td>Detection time</td><td>Time from <code>docker kill</code> until the load balancer marks b2 DOWN.</td></tr>
+    <tr><td>Re-admission time</td><td>Time from <code>docker start</code> until b2 is marked UP again.</td></tr>
+    <tr><td>Failure-window metrics</td><td>Throughput, p95 and maximum latency between 30 s and 45 s, while b2 is down.</td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 7.</span> Metrics (as in the proposal, plus re-admission and failure-window metrics).</p>
+<p>Full run: <code>make experiments-full</code> (36 runs, about 45 minutes). Quick run: <code>make experiments-quick</code>.
+A one-minute version for the live demonstration: <code>make experiment-live</code>.</p>
+
+<h1>6. Results and performance metrics</h1>
+<h2>6.1 Throughput and latency versus RTT</h2>
+{{table:perf}}
+<p class="caption"><span class="n">Table 8.</span> Steady-state performance (skewed workload, 50 connections), mean ± standard deviation over 3 runs.</p>
+{{chart:throughput_rps}}
+<p class="caption"><span class="n">Figure 8.</span> Throughput versus added RTT (error bars: ± 1 std).</p>
+<p>The load is a closed loop, so throughput ≈ 50 ÷ mean response time, and added RTT lowers it in
+proportion. For Round Robin at +50 ms, the mean response time is about 20 ms of service + 50 ms of
+RTT + 3 ms of overhead, so 50 ÷ 0.073 s ≈ 685 req/s (measured: 683 ours, 694 HAProxy). p50 and p95
+rise by almost exactly the added RTT (our RR p95: 46.8 → 64.4 → 94.5 ms); the p95 is set by b3,
+because with Round Robin one request in three waits for b3's 40 ms. At +0 ms our load balancer is
+limited by its single CPU core: it reaches 90 % (RR) and 77 % (LC) of HAProxy's throughput and adds
+about 3 ms to the median. Once the network dominates the response time (+20 and +50 ms), the gap
+shrinks to 2–8 % in throughput and 1–3 ms in median latency.</p>
+
+<h2>6.2 Traffic distribution: Round Robin versus Least Connections</h2>
+{{share:skewed}}
+<p class="caption"><span class="n">Figure 9.</span> Share of successful requests served by each backend (skewed workload; b3 is 4× slower).</p>
+<p>Round Robin gives each backend exactly one third of the requests, whatever its speed. Least
+Connections gives the slow b3 only 14.2 % (ours) and 12.7 % (HAProxy) at +0 ms, which raises
+throughput by 16 % for our load balancer and by 37 % for HAProxy. LC keeps the number of in-flight
+requests equal on all backends; by <b>Little's law</b> (in-flight = request rate × response time), each
+backend's request rate is then proportional to 1 ÷ its response time. With about 4 ms of overhead,
+the response times at +0 ms are 14 ms (b1, b2) and 44 ms (b3), so the predicted b3 share is
+(1/44) ÷ (2/14 + 1/44) = 13.7 %. The same calculation gives 21.0 % at +20 ms and 25.4 % at +50 ms,
+against 21.4 % and 25.5 % measured. As the RTT grows, b3's extra 30 ms becomes a smaller part of every
+response time, its share moves towards one third, and LC's advantage shrinks to +2–3.5 % at +50 ms.
+The same behaviour is visible live on the dashboard in Figure 18.</p>
+{{table:uniform}}
+<p class="caption"><span class="n">Table 9.</span> Supplementary uniform workload (all backends 10 ms, +0 ms, no failure, 3 × 30 s).</p>
+<p>With equal backends, both algorithms split the traffic evenly (33.2–33.5 % per backend), so LC
+neither gains nor costs anything: the throughput differences are within the run-to-run spread. With
+no added RTT and only 10 ms of service time, the proxy's CPU is the bottleneck, and our
+single-process load balancer reached 67–68 % of HAProxy's throughput with a median about 6 ms higher.
+These short runs were noisier (std up to 11 %) than the main experiment.</p>
+
+<h2>6.3 Failure detection, failed requests and recovery</h2>
+{{table:failure}}
+<p class="caption"><span class="n">Table 10.</span> Failure handling when b2 is killed at <i>t</i> = 30 s and restarted at <i>t</i> = 45 s (mean ± std over 3 runs). The last three columns cover the window 30–45 s.</p>
+{{chart:detection_s}}
+<p class="caption"><span class="n">Figure 10.</span> Failure-detection time (from <code>docker kill</code> to DOWN). Configured: interval 1 s, fall 3 in both systems.</p>
+<p><b>No request failed.</b> Neither load balancer returned a single error in any of the 36 runs
+(2.92 million requests). A request sent to b2 after the crash is retried on another backend when the
+1 s connect timeout expires, so the client still gets a normal response, only later. Our load
+balancer detected the crash after <b>3.42 s</b> on average (2.93–3.87 s over 18 runs), which is the
+expected 2.8–3.8 s plus up to 0.1 s of status polling. HAProxy, configured with the same
+<code>inter 1s fall 3</code>, needed <b>5.69 s</b> (5.45–5.95 s). The capture in §6.6 shows why: while its
+checks fail, HAProxy starts the next check 1 s <i>after</i> the previous one has timed out, so failing
+checks are 2 s apart instead of 1 s. Re-admission took 2.0–3.1 s in both systems: about 0.5 s for
+the container to start, then two passing checks (rise = 2). The added RTT hardly changes these
+times, because a dead host never answers and the timeouts set the pace.</p>
+{{timeline:custom-rr}}
+{{timeline:haproxy-rr}}
+<p class="caption"><span class="n">Figure 11.</span> Requests per second per backend in one run (+0 ms). b2's traffic stops at the crash and resumes after re-admission; the failed-requests line stays at zero.</p>
+<p><b>The cost of the detection period.</b> The p95 over the failure window hardly changes, but the
+per-second throughput does (Figure 11). With Round Robin, every third request goes to the dead b2 and
+waits 1 s for the connect timeout. In a closed loop all 50 connections are soon waiting, and each
+completes only about 3 requests per ≈1.05 s, so 50 × 3 ÷ 1.05 ≈ 143 req/s. The measured rate fell to
+125–140 req/s until b2 was marked DOWN, and the slowest requests took 1.05–1.2 s (Table 10, max).
+Because our checker detects about 2.3 s earlier, this collapse is shorter: over the whole window our
+RR keeps 65–74 % of its steady throughput, against 52–63 % for HAProxy RR. <b>Least Connections limits
+the damage on its own</b>: requests stuck on b2 keep its in-flight count high, so LC sends most new
+requests to b1 and b3, and throughput stays at 55–65 % of normal even before the health check reacts.</p>
+
+<h2>6.4 Python load balancer versus HAProxy</h2>
+<ul>
+  <li><b>Correctness.</b> Both systems forwarded every request successfully and distributed traffic in
+      the same way: identical Round Robin shares, and Least Connections shares within 1.5 percentage points.</li>
+  <li><b>Raw performance.</b> HAProxy is faster when the proxy itself is the bottleneck: at +0 ms it
+      delivered 11 % (RR) and 31 % (LC) more throughput and about 3 ms lower median latency. HAProxy is
+      multi-threaded C; ours is a single Python process. With realistic network delay (+20 and +50 ms)
+      the difference falls to 2–8 % in throughput and 1–3 ms in latency.</li>
+  <li><b>Failure handling.</b> With the same nominal settings, our load balancer detected the crashed
+      backend 2.3 s sooner (3.4 s vs 5.7 s) and therefore kept more throughput while b2 was down.
+      Re-admission was equally fast.</li>
+  <li><b>Repeatability.</b> HAProxy's results are very stable (throughput std &lt; 1 %); ours vary a little
+      more (up to 3 % in throughput, ±0.5 s in detection), because a Python process competes with the
+      other containers for CPU time.</li>
+</ul>
+
+<h2>6.5 Cross-check with wrk</h2>
+<p>To check that our own load generator measures correctly, we ran the same load (15 s, 50
+connections, uniform backends, +0 ms) with <code>wrk</code>. For our load balancer the two tools measured
+3194 and 3253 req/s and a median of 15.4 and 14.9 ms (within 2 %); for HAProxy 4121 and 4107 req/s and
+11.95 and 11.96 ms (within 0.4 %). The numbers in this report are therefore not an artefact of our
+load generator.</p>
+{{trace:wrk}}
+<p class="caption"><span class="n">Figure 12.</span> The same path measured with our load generator and with <code>wrk</code>.</p>
+
+<h2>6.6 Packet-level analysis</h2>
+<p>We captured with <code>tcpdump</code> inside the containers (<code>./topology/capture.sh</code>) and opened the
+files in Wireshark; the <code>br-cnlb-*</code> bridges can also be captured live. The excerpts below are
+decodes of those capture files. <b>TCP and HTTP/1.1 through the proxy</b> (Figure 13): the client's
+three-way handshake with the load balancer, the request and the <code>200 OK</code> with
+<code>X-Backend</code>. On the server subnet, the forwarded request arrives from the load balancer's
+address over an already open pooled connection (no new handshake) and carries the headers the proxy
+added. The TTL is 64 on S1 and 62 on S3.</p>
+{{trace:http}}
+<p class="caption"><span class="n">Figure 13.</span> Client → LB on S1, and the same request forwarded LB → b2 on S3 with <code>X-Forwarded-For</code> and <code>Via</code>.</p>
+<p><b>Health checks, failure and recovery</b> (Figure 14, captured on R2). Both load balancers open a new
+TCP connection for every health check, once per second (only SYN, SYN-ACK and RST are shown). After
+<code>docker kill</code> the SYNs to b2 are no longer answered. Our checker keeps sending one every 1.00 s,
+so its third failure, and the DOWN, come after about 3.6 s. HAProxy's failing checks are 2.00 s apart,
+which explains its later detection. On <code>docker start</code>, b2 announces its address with a
+<b>gratuitous ARP</b> (<i>who-has 10.5.3.12 tell 10.5.3.12</i>) and resolves its gateway R2. The first SYN
+is answered with RST because the server process is not yet listening; from +11.8 s the handshakes
+succeed again, and after two passing checks b2 is UP.</p>
+{{trace:failure}}
+<p class="caption"><span class="n">Figure 14.</span> Capture on R2's s3 interface while b2 was killed and restarted (10.5.1.20 = our LB, 10.5.1.21 = HAProxy).</p>
+
+<h1>7. Screenshots of the working demo</h1>
+<p>The following evidence was captured from the running prototype on the routed topology. Each step
+can be reproduced in the live demonstration with the listed command.</p>
+<table class="std compact split">
+  <thead><tr><th style="width:24%">Demo step</th><th style="width:39%">Command / location</th><th>Evidence</th></tr></thead>
+  <tbody>
+    <tr><td>Network verification</td><td><code>./topology/verify.sh</code></td><td>Figure 2: routes, traceroute, TTL 62</td></tr>
+    <tr><td>Round Robin requests</td><td><code>./scripts/demo.sh curl 6</code></td><td>Figure 15: rotation b1 → b2 → b3</td></tr>
+    <tr><td>Live dashboard</td><td><code>./scripts/demo.sh traffic-bg 60 20</code>, <code>http://localhost:8081/</code></td><td>Figure 5: traffic and live backend status</td></tr>
+    <tr><td>Server failure</td><td><code>./scripts/demo.sh kill b2</code></td><td>Figures 16–17: b2 DOWN in both load balancers</td></tr>
+    <tr><td>Least Connections</td><td><code>./scripts/demo.sh delay b3 50</code>, <code>algo lc</code></td><td>Figure 18: slow backend gets less traffic</td></tr>
+    <tr><td>Failover and recovery</td><td><code>./scripts/demo.sh failover</code></td><td>Figure 19: traffic leaves and returns, 0 failed</td></tr>
+    <tr><td>Packet capture</td><td><code>./topology/capture.sh lb s1 20</code></td><td>Figures 13–14</td></tr>
+    <tr><td>Experiments</td><td><code>make experiments-full</code></td><td>§6 tables and charts</td></tr>
+    <tr><td>Automated tests</td><td><code>make test</code></td><td>Figure 20: 62 tests pass</td></tr>
+  </tbody>
+</table>
+<p class="caption"><span class="n">Table 11.</span> Demonstration steps and the evidence for each.</p>
+<figure>
+{{trace:curl}}
+<figcaption><span class="n">Figure 15.</span> Six requests from the client (10.5.1.10): Round Robin rotates b1 → b2 → b3, and both load balancers see all backends UP.</figcaption>
+</figure>
+<figure>
+{{img:dashboard-down}}
+<figcaption><span class="n">Figure 16.</span> b2 crashed (<code>docker kill</code>): after three failed checks it is marked DOWN, its traffic moves to b1 and b3 (47.4 % each), and the error counter stays at 0.</figcaption>
+</figure>
+<figure>
+{{img:haproxy-stats}}
+<figcaption><span class="n">Figure 17.</span> HAProxy statistics page (<code>http://localhost:8404/stats</code>) during the same failure: b2 DOWN (<i>L4TOUT</i>: health-check connect timeout), b1 and b3 UP.</figcaption>
+</figure>
+<figure>
+{{img:dashboard-lc}}
+<figcaption><span class="n">Figure 18.</span> b2 restarted and back UP; b3 slowed to 50 ms and the algorithm switched to Least Connections at run time (<code>./scripts/demo.sh algo lc</code>, the same API as the dashboard buttons): the slow b3's share drops from 33 % to 10.6 %.</figcaption>
+</figure>
+<figure>
+{{trace:failover}}
+<figcaption><span class="n">Figure 19.</span> <code>./scripts/demo.sh failover</code>: 30 s of load, b2 killed at 10 s and restarted at 20 s; 66,293 requests, 0 failed.</figcaption>
+</figure>
+<figure>
+{{trace:tests}}
+<figcaption><span class="n">Figure 20.</span> <code>make test</code>: the automated test suite (unit tests and end-to-end tests with real backends).</figcaption>
+</figure>
+
+<h1>8. Conclusion and key findings</h1>
+<p>We built a working software load balancer that meets every item of the proposal's proof of
+concept and evaluated it on the required routed topology against HAProxy. The key findings are:</p>
+<ol>
+  <li><b>Health checks plus retries hide failures from clients, but not their cost.</b> A crashed
+      backend caused 0 failed requests in 36 runs. Until detection, however, Round Robin throughput
+      collapsed to about 140 req/s, because every third request waited for the 1 s connect timeout.
+      Detection time therefore matters: ours took 3.4 s (theory: 2.8–3.8 s), HAProxy 5.7 s with the same
+      nominal settings, because of how it schedules failing checks.</li>
+  <li><b>Least Connections adapts to unequal and failing servers.</b> It gave the slow backend 14 % of
+      the traffic (+16 % and +37 % throughput) and kept 55–65 % of the throughput during an undetected
+      failure. Its traffic shares follow Little's law.</li>
+  <li><b>Network delay dominates closed-loop performance.</b> Throughput ≈ connections ÷ response time;
+      +50 ms of RTT cut throughput by 67–77 % and reduced the benefit of LC to 2–3.5 %.</li>
+  <li><b>A Python proxy is competitive unless it is CPU-bound.</b> HAProxy was 11–31 % faster on the
+      local network but only 2–8 % faster with 20–50 ms of RTT.</li>
+  <li><b>The routed network works as designed.</b> All traffic between S1 and S3 crossed R1 and R2
+      (traceroute, TTL 64 → 62), and the captures show the TCP handshake, persistent HTTP/1.1
+      connections, the forwarding headers, the health checks and the failure on the wire.</li>
+</ol>
+<h2>Limitations and future work</h2>
+<p>All nodes share one laptop's CPU, so the absolute numbers are relative comparisons under identical
+conditions, not capacity figures. The proxy supports HTTP/1.1 only (no TLS or HTTP/2) and runs one
+process. The measured conditions vary delay only; <code>./topology/netem.sh</code> can also add packet loss,
+but loss was not part of the measured matrix. Passive health checking (marking a backend DOWN on its
+first failed connection) would remove most of the detection-period cost for Round Robin, and one event
+loop per CPU core with <code>SO_REUSEPORT</code> would raise the proxy's throughput.</p>
+
+<h2>References</h2>
+<ol style="font-size:10pt">
+  <li>R. Fielding, M. Nottingham, J. Reschke, <i>HTTP/1.1</i>, RFC 9112, IETF, 2022; <i>HTTP Semantics</i>, RFC 9110, 2022.</li>
+  <li>HAProxy Technologies, <i>HAProxy 3.0 Configuration Manual</i> (health checks: <code>option httpchk</code>, <code>inter</code>, <code>fall</code>, <code>rise</code>).</li>
+  <li>Linux man-pages, <i>tc-netem(8)</i>: network emulation (delay, loss).</li>
+  <li>J. Kurose, K. Ross, <i>Computer Networking: A Top-Down Approach</i>, 9th ed., Pearson: Ch. 2 (HTTP), 3 (TCP), 4 (IP forwarding).</li>
+  <li>Python Software Foundation, <i>asyncio: Asynchronous I/O</i>, Python 3.12 documentation.</li>
+</ol>
+
+<h2>Appendix A. Reproducing the results</h2>
+<pre class="code">./topology/up.sh                       # build and start the routed topology
+./topology/verify.sh                   # routing tables, traceroute, HTTP through both load balancers
+make test                              # 62 automated tests
+make experiments-full                  # 36 runs (about 45 min) -> results/&lt;name&gt;/
+python3 report/build_report.py --import results/final-skewed results/final-uniform   # this PDF</pre>
+<p>The per-run data used in this report (one JSON file per run) is included in <code>report/data/</code>.
+One uniform-workload run was interrupted when the laptop suspended; it was discarded and repeated.</p>
+
+<h2>Appendix B. Team contributions and AI-use disclosure</h2>
+<p><b>Ali Akhter</b>: Docker backends, HAProxy configuration, workload generation and experiment
+automation. <b>Ali Ahmed Burney</b>: Python asyncio load balancer, Round Robin / Least Connections,
+health checks. <b>Both</b>: topology, testing, Wireshark analysis and this report. As stated in our
+proposal, AI tools were used to assist this work: an AI coding assistant (Anthropic's Claude) helped
+write and debug code, documentation and the text of this report. All results come from experiments
+run on our topology, and we reviewed, tested and can explain all submitted code and configuration.</p>
+
+</body>
+</html>
