@@ -1,0 +1,30 @@
+{
+  "preset": "full",
+  "rtts": [
+    0.0,
+    20.0,
+    50.0
+  ],
+  "runs": 3,
+  "duration": 60,
+  "kill_at": 30,
+  "restart_at": 45,
+  "no_failure": false,
+  "victim": "b2",
+  "lbs": [
+    "custom-rr",
+    "custom-lc",
+    "haproxy-rr",
+    "haproxy-lc"
+  ],
+  "workload": "skewed",
+  "connections": 50,
+  "processes": 2,
+  "name": "final-skewed",
+  "started": "2026-12-01T11:01:39",
+  "backend_delays_ms": {
+    "b1": 10,
+    "b2": 10,
+    "b3": 40
+  }
+}
