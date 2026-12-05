@@ -1,0 +1,7 @@
+.git
+results
+docs
+tests
+experiments
+**/__pycache__
+*.pcap
