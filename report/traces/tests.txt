@@ -1,0 +1,9 @@
+$ make test          (verbose run, summarised per test file)
+  tests/test_algorithms.py                 9 tests   e.g. test_aliases
+  tests/test_health.py                     8 tests   e.g. test_healthy_backend_passes
+  tests/test_http11.py                    18 tests   e.g. test_keep_alive_rules
+  tests/test_loadgen_and_analysis.py       5 tests   e.g. test_mean_and_std
+  tests/test_proxy.py                     22 tests   e.g. test_stats_and_dashboard
+  ------------------------------------------------------------------
+  Ran 62 tests in 8.057s
+  OK

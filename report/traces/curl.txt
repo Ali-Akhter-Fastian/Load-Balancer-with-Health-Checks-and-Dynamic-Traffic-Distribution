@@ -1,0 +1,18 @@
+$ ./scripts/demo.sh curl 6
+X-Backend: b1   HTTP 200  0.012338s
+X-Backend: b2   HTTP 200  0.012362s
+X-Backend: b3   HTTP 200  0.012539s
+X-Backend: b1   HTTP 200  0.012169s
+X-Backend: b2   HTTP 200  0.012034s
+X-Backend: b3   HTTP 200  0.012124s
+
+$ ./scripts/demo.sh status
+==> Python LB (http://localhost:8081/)
+  algorithm: roundrobin   healthy: 3/3   requests: 6   retries: 0
+  b1  10.5.3.11:5001   UP    in-flight 0   requests 2        last check: ok
+  b2  10.5.3.12:5002   UP    in-flight 0   requests 2        last check: ok
+  b3  10.5.3.13:5003   UP    in-flight 0   requests 2        last check: ok
+==> HAProxy (http://localhost:8404/stats)
+  b1  UP    current sessions 0   total 0
+  b2  UP    current sessions 0   total 0
+  b3  UP    current sessions 0   total 0

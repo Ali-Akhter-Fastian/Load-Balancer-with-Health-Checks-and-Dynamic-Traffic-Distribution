@@ -1,0 +1,35 @@
+S1: client 10.5.1.10 -> load balancer 10.5.1.20:8080 (captured on the LB's s1 interface)
+  0.0000    10.5.1.10:43734 > 10.5.1.20:8080    TTL 64  [SYN]
+  0.0000     10.5.1.20:8080 > 10.5.1.10:43734   TTL 64  [SYN, ACK]
+  0.0001    10.5.1.10:43734 > 10.5.1.20:8080    TTL 64  [ACK]
+  0.0002    10.5.1.10:43734 > 10.5.1.20:8080    TTL 64  [PSH, ACK] len=78
+          | GET / HTTP/1.1
+          | Host: 10.5.1.20:8080
+  0.0002     10.5.1.20:8080 > 10.5.1.10:43734   TTL 64  [ACK]
+  0.0117     10.5.1.20:8080 > 10.5.1.10:43734   TTL 64  [PSH, ACK] len=136
+          | HTTP/1.1 200 OK
+          | X-Backend: b2
+          | Content-Length: 213
+          | Connection: keep-alive
+  0.0117    10.5.1.10:43734 > 10.5.1.20:8080    TTL 64  [ACK]
+  0.0118     10.5.1.20:8080 > 10.5.1.10:43734   TTL 64  [PSH, ACK] len=213
+  0.0118    10.5.1.10:43734 > 10.5.1.20:8080    TTL 64  [ACK]
+  0.0119    10.5.1.10:43734 > 10.5.1.20:8080    TTL 64  [FIN, ACK]
+  0.0121     10.5.1.20:8080 > 10.5.1.10:43734   TTL 64  [FIN, ACK]
+  0.0121    10.5.1.10:43734 > 10.5.1.20:8080    TTL 64  [ACK]
+
+S3: the same request forwarded by the LB to a backend (captured on R2's s3 interface)
+  0.0000    10.5.1.20:45280 > 10.5.3.12:5002    TTL 62  [PSH, ACK] len=204
+          | GET / HTTP/1.1
+          | Host: 10.5.1.20:8080
+          | X-Forwarded-For: 10.5.1.10
+          | X-Forwarded-Host: 10.5.1.20:8080
+          | X-Forwarded-Proto: http
+          | Via: 1.1 cnlb
+          | Connection: keep-alive
+  0.0105     10.5.3.12:5002 > 10.5.1.20:45280   TTL 64  [PSH, ACK] len=349
+          | HTTP/1.1 200 OK
+          | X-Backend: b2
+          | Content-Length: 213
+          | Connection: keep-alive
+  0.0106    10.5.1.20:45280 > 10.5.3.12:5002    TTL 62  [ACK]

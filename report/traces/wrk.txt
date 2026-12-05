@@ -1,0 +1,22 @@
+$ ./scripts/demo.sh traffic 15 50 lb        (our load generator)
+Requests     47908 total, 47908 ok, 0 failed
+Throughput   3193.9 req/s
+Latency ms   mean 15.65  p50 15.40  p95 19.18  p99 24.62  max 75.86
+Per backend  b1: 15969 (33.3%)  b2: 15970 (33.3%)  b3: 15969 (33.3%)
+
+$ ./scripts/demo.sh wrk 15 50 lb            (wrk, 2 threads)
+    Latency    15.35ms    2.73ms  41.14ms   82.39%
+     50%   14.87ms
+     99%   26.36ms
+  48823 requests in 15.01s, 16.24MB read
+Requests/sec:   3253.45
+
+$ ./scripts/demo.sh traffic 15 50 haproxy
+Requests     61816 total, 61816 ok, 0 failed
+Throughput   4121.1 req/s
+Latency ms   mean 12.12  p50 11.95  p95 13.63  p99 15.48  max 35.44
+
+$ ./scripts/demo.sh wrk 15 50 haproxy
+     50%   11.96ms
+     99%   15.71ms
+Requests/sec:   4106.66

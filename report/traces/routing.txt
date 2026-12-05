@@ -1,0 +1,30 @@
+$ ./topology/verify.sh            (excerpt)
+==> Interfaces and routing tables
+[client]
+  addr   s1@if52          UP             10.5.1.10/24
+  route  10.5.1.0/24 dev s1 proto kernel scope link src 10.5.1.10
+  route  10.5.2.0/30 via 10.5.1.1 dev s1
+  route  10.5.3.0/24 via 10.5.1.1 dev s1
+[r1]
+  addr   s1@if41          UP             10.5.1.1/24
+  addr   transit@if42     UP             10.5.2.1/30
+  route  10.5.1.0/24 dev s1 proto kernel scope link src 10.5.1.1
+  route  10.5.2.0/30 dev transit proto kernel scope link src 10.5.2.1
+  route  10.5.3.0/24 via 10.5.2.2 dev transit
+[r2]
+  addr   transit@if43     UP             10.5.2.2/30
+  addr   s3@if44          UP             10.5.3.1/24
+  route  10.5.1.0/24 via 10.5.2.1 dev transit
+  route  10.5.2.0/30 dev transit proto kernel scope link src 10.5.2.2
+  route  10.5.3.0/24 dev s3 proto kernel scope link src 10.5.3.1 
+==> traceroute client (10.5.1.10) -> b1 (10.5.3.11): expect R1, R2, b1
+traceroute to 10.5.3.11 (10.5.3.11), 30 hops max, 60 byte packets
+ 1  10.5.1.1  1.258 ms
+ 2  10.5.2.2  1.124 ms
+ 3  10.5.3.11  1.040 ms
+==> ping across the routed path (TTL 64 - 2 routers = 62)
+64 bytes from 10.5.3.12: icmp_seq=1 ttl=62 time=0.134 ms
+64 bytes from 10.5.3.12: icmp_seq=2 ttl=62 time=0.159 ms
+rtt min/avg/max/mdev = 0.134/0.146/0.159/0.012 ms
+==> Isolation check: the host has no address on the lab subnets
+  ✓ no 10.5.x address on the host
