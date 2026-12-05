@@ -1,0 +1,28 @@
+{
+  "preset": "quick",
+  "rtts": [
+    0.0
+  ],
+  "runs": 3,
+  "duration": 30.0,
+  "kill_at": 8,
+  "restart_at": 14,
+  "no_failure": true,
+  "victim": "b2",
+  "lbs": [
+    "custom-rr",
+    "custom-lc",
+    "haproxy-rr",
+    "haproxy-lc"
+  ],
+  "workload": "uniform",
+  "connections": 50,
+  "processes": 2,
+  "name": "final-uniform",
+  "started": "2026-12-01T12:20:36",
+  "backend_delays_ms": {
+    "b1": 10,
+    "b2": 10,
+    "b3": 10
+  }
+}
