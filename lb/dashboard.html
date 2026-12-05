@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load Balancer Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --text: #1d2230; --muted: #687085; --line: #e2e5eb;
+    --up: #13804b; --up-bg: #e3f5ec; --down: #c0362c; --down-bg: #fbe7e5; --maint: #8a6d00; --maint-bg: #fbf3d5;
+    --accent: #2f5bd3; --accent-bg: #e8eefc;
+    --c1: #2f6fde; --c2: #e07a1f; --c3: #1d9a6c; --c4: #9b4dca; --c5: #d0457a; --c6: #5d6b7d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151c; --panel: #1b1f29; --text: #e6e8ee; --muted: #9aa2b4; --line: #2b3140;
+      --up: #4fd18f; --up-bg: #183327; --down: #ff7b6e; --down-bg: #3a1d1b; --maint: #e6c34a; --maint-bg: #362f14;
+      --accent: #7ea2ff; --accent-bg: #222c48;
+      --c1: #6b9bff; --c2: #ffa04d; --c3: #43c993; --c4: #c08af0; --c5: #f07aa6; --c6: #9aa7b8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+           padding: 16px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--up); }
+  .dot.off { background: var(--down); }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .panel h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile .label { color: var(--muted); font-size: 12px; }
+  .tile .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .unit { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--text); padding: 7px 14px; font: inherit; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  .name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .addr { color: var(--muted); font-size: 12px; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .pill.up { color: var(--up); background: var(--up-bg); }
+  .pill.down { color: var(--down); background: var(--down-bg); }
+  .pill.maint { color: var(--maint); background: var(--maint-bg); }
+  .bar { position: relative; height: 8px; width: 110px; background: var(--line); border-radius: 4px; overflow: hidden;
+         display: inline-block; vertical-align: middle; margin-right: 8px; }
+  .bar > span { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+  .checks { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .checks i { width: 9px; height: 9px; border-radius: 2px; background: var(--line); display: inline-block; }
+  .checks i.bad { background: var(--down); }
+  .checks i.good { background: var(--up); }
+  .muted { color: var(--muted); }
+  .btn { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 7px;
+         padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } header { padding: 14px 16px; } }
+  .events { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; font-size: 13px; }
+  .events li { padding: 7px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
+  .events li:last-child { border-bottom: 0; }
+  .events time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ev-health-down { color: var(--down); } .ev-health-up { color: var(--up); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Software Load Balancer</h1>
+    <div class="sub" id="sub">connecting…</div>
+  </div>
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <div class="seg" role="group" aria-label="Algorithm">
+      <button data-algo="roundrobin">Round Robin</button>
+      <button data-algo="leastconn">Least Connections</button>
+    </div>
+    <span class="live"><span class="dot off" id="dot"></span><span id="live">offline</span></span>
+  </div>
+</header>
+<main>
+  <section class="tiles">
+    <div class="tile"><div class="label">Throughput (5 s avg)</div><div class="value"><span id="rps">–</span><span class="unit">req/s</span></div></div>
+    <div class="tile"><div class="label">p50 latency (10 s)</div><div class="value"><span id="p50">–</span><span class="unit">ms</span></div></div>
+    <div class="tile"><div class="label">p95 latency (10 s)</div><div class="value"><span id="p95">–</span><span class="unit">ms</span></div></div>
+    <div class="tile"><div class="label">Requests total</div><div class="value" id="total">–</div></div>
+    <div class="tile"><div class="label">Errors from LB (5xx)</div><div class="value" id="errors">–</div></div>
+    <div class="tile"><div class="label">Healthy backends</div><div class="value" id="healthy">–</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Backend server farm</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Backend</th><th>State</th><th>In flight</th><th>Share (last 10 s)</th><th>Requests</th>
+        <th>Last health checks</th><th>Check latency</th><th>Failures</th><th></th>
+      </tr></thead>
+      <tbody id="backends"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>Requests per second by backend (last 60 s)</h2>
+      <div class="chart-legend" id="legend"></div>
+      <svg id="chart" viewBox="0 0 720 240" role="img" aria-label="Requests per second per backend"></svg>
+    </section>
+    <section class="panel">
+      <h2>Events</h2>
+      <ul class="events" id="events"></ul>
+    </section>
+  </div>
+  <p class="muted" id="hc" style="margin:0;font-size:12px"></p>
+</main>
+<script>
+const COLORS = ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6'];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const colorFor = (i) => css(COLORS[i % COLORS.length]);
+const el = (id) => document.getElementById(id);
+const checkHistory = {};  // backend -> recent check results (true/false)
+let lastCheckSeen = {};
+
+function fmtMs(v) { return v == null ? '–' : (v < 10 ? v.toFixed(1) : Math.round(v)); }
+function fmtTime(t) {
+  const d = new Date(t * 1000);
+  return d.toLocaleTimeString([], {hour12: false}) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+}
+function node(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'style') n.style.cssText = v; else if (k === 'class') n.className = v; else n.setAttribute(k, v);
+  }
+  for (const c of children) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+}
+
+async function post(url, body) {
+  await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: body ? JSON.stringify(body) : undefined});
+  refresh();
+}
+document.querySelectorAll('[data-algo]').forEach(b =>
+  b.addEventListener('click', () => post('/api/algorithm', {algorithm: b.dataset.algo})));
+
+function renderBackends(data) {
+  const tl = data.traffic.timeline.slice(-10);
+  const shareCounts = {}; let shareTotal = 0;
+  for (const row of tl) for (const [k, v] of Object.entries(row.per_backend)) { shareCounts[k] = (shareCounts[k] || 0) + v; shareTotal += v; }
+  const maxActive = Math.max(1, ...data.backends.map(b => b.active));
+  const body = el('backends');
+  body.replaceChildren();
+  data.backends.forEach((b, i) => {
+    const h = b.health;
+    if (h.last_check_at && lastCheckSeen[b.name] !== h.last_check_at) {
+      lastCheckSeen[b.name] = h.last_check_at;
+      (checkHistory[b.name] = checkHistory[b.name] || []).push(h.last_check_ok);
+      if (checkHistory[b.name].length > 10) checkHistory[b.name].shift();
+    }
+    const state = !b.enabled ? ['MAINT', 'maint'] : (b.state === 'UP' ? ['UP', 'up'] : ['DOWN', 'down']);
+    const share = shareTotal ? (shareCounts[b.name] || 0) / shareTotal : 0;
+    const checks = node('span', {class: 'checks', title: 'oldest → newest'});
+    const hist = checkHistory[b.name] || [];
+    for (let k = 0; k < 10; k++) {
+      const v = hist[k - (10 - hist.length)];
+      checks.append(node('i', {class: v === undefined ? '' : (v ? 'good' : 'bad')}));
+    }
+    const color = colorFor(i);
+    body.append(node('tr', {},
+      node('td', {}, node('span', {class: 'name'}, node('span', {class: 'swatch', style: `background:${color}`}), b.name),
+                     ' ', node('span', {class: 'addr'}, b.address)),
+      node('td', {}, node('span', {class: 'pill ' + state[1]}, state[0])),
+      node('td', {}, node('span', {class: 'bar'}, node('span', {style: `width:${100 * b.active / maxActive}%;background:${color}`})), b.active),
+      node('td', {}, node('span', {class: 'bar'}, node('span', {style: `width:${100 * share}%;background:${color}`})), (100 * share).toFixed(1) + ' %'),
+      node('td', {}, b.requests_total.toLocaleString()),
+      node('td', {}, checks, ' ', node('span', {class: 'muted'}, h.consecutive_fail ? `${h.consecutive_fail} failed` : '')),
+      node('td', {title: h.last_check_error || ''}, h.last_check_ok === false ? node('span', {class: 'muted'}, (h.last_check_error || 'failed').slice(0, 28)) : fmtMs(h.last_check_ms) + ' ms'),
+      node('td', {}, b.failures_total),
+      node('td', {}, (() => { const btn = node('button', {class: 'btn'}, b.enabled ? 'Disable' : 'Enable');
+        btn.onclick = () => post(`/api/backends/${encodeURIComponent(b.name)}/${b.enabled ? 'disable' : 'enable'}`); return btn; })()),
+    ));
+  });
+}
+
+function renderChart(data) {
+  const svg = el('chart');
+  const W = 720, H = 240, L = 44, R = 10, T = 10, B = 26;
+  const tl = data.traffic.timeline;
+  const names = data.backends.map(b => b.name);
+  let maxY = 1;
+  for (const row of tl) for (const n of names) maxY = Math.max(maxY, row.per_backend[n] || 0);
+  const nice = (v) => { const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+  maxY = nice(maxY * 1.1);
+  const x = (i) => L + (W - L - R) * i / Math.max(1, tl.length - 1);
+  const y = (v) => T + (H - T - B) * (1 - v / maxY);
+  const ns = 'http://www.w3.org/2000/svg';
+  svg.replaceChildren();
+  const mk = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  for (let g = 0; g <= 4; g++) {
+    const v = maxY * g / 4, yy = y(v);
+    svg.append(mk('line', {x1: L, x2: W - R, y1: yy, y2: yy, stroke: css('--line'), 'stroke-width': 1}));
+    const t = mk('text', {x: L - 6, y: yy + 4, 'text-anchor': 'end', 'font-size': 11, fill: css('--muted')}); t.textContent = Math.round(v); svg.append(t);
+  }
+  for (const s of [60, 45, 30, 15, 0]) {
+    const i = tl.length - 1 - s; if (i < 0) continue;
+    const t = mk('text', {x: x(i), y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: css('--muted')});
+    t.textContent = s === 0 ? 'now' : `-${s}s`; svg.append(t);
+  }
+  names.forEach((n, k) => {
+    const pts = tl.map((row, i) => `${x(i).toFixed(1)},${y(row.per_backend[n] || 0).toFixed(1)}`).join(' ');
+    // Earlier series are drawn thicker so identical lines (e.g. Round Robin) stay visible.
+    const width = 2 + 2.5 * (names.length - 1 - k);
+    svg.append(mk('polyline', {points: pts, fill: 'none', stroke: colorFor(k), 'stroke-width': width, 'stroke-linejoin': 'round', 'stroke-opacity': 0.9}));
+  });
+  const legend = el('legend'); legend.replaceChildren();
+  names.forEach((n, k) => legend.append(node('span', {}, node('span', {class: 'swatch', style: `background:${colorFor(k)};margin-right:6px`}), n)));
+}
+
+function renderEvents(data) {
+  const list = el('events'); list.replaceChildren();
+  for (const ev of [...data.events].reverse()) {
+    const cls = ev.kind === 'health' ? (ev.new_state === 'DOWN' ? 'ev-health-down' : 'ev-health-up') : '';
+    list.append(node('li', {}, node('time', {}, fmtTime(ev.time)), node('span', {class: cls}, ev.message)));
+  }
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/stats', {cache: 'no-store'});
+    const data = await res.json();
+    const t = data.traffic;
+    el('dot').className = 'dot'; el('live').textContent = 'live';
+    el('sub').textContent = `${data.hostname} · proxy on ${data.listen} · algorithm ${data.algorithm} · retries ${data.retries} · up ${Math.round(t.uptime_s)} s`;
+    el('rps').textContent = t.rps_5s;
+    el('p50').textContent = fmtMs(t.latency.p50_ms);
+    el('p95').textContent = fmtMs(t.latency.p95_ms);
+    el('total').textContent = t.requests_total.toLocaleString();
+    el('errors').textContent = Object.values(t.lb_errors).reduce((a, b) => a + b, 0).toLocaleString();
+    el('healthy').textContent = `${data.healthy_backends} / ${data.backends.length}`;
+    document.querySelectorAll('[data-algo]').forEach(b => b.classList.toggle('on', b.dataset.algo === data.algorithm));
+    const hc = data.health_check;
+    el('hc').textContent = `Active health check: GET ${hc.path} every ${hc.interval_s} s, timeout ${hc.timeout_s} s, DOWN after ${hc.fall} failures, UP after ${hc.rise} successes.`;
+    renderBackends(data); renderChart(data); renderEvents(data);
+  } catch (e) {
+    el('dot').className = 'dot off'; el('live').textContent = 'offline';
+  }
+}
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
